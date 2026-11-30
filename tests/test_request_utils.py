@@ -5,9 +5,12 @@ from unittest.mock import Mock, patch
 
 import sd_spider_utils
 from sd_spider_utils.request_utils import (
+    ProxyRotationError,
     fetch_text_with_browser,
+    request_with_client,
     request_with_curl_cffi,
     request_with_requests_go,
+    request_with_rotation,
 )
 
 
@@ -93,6 +96,69 @@ class RequestsGoTests(unittest.TestCase):
     def test_curl_cffi_timeout_must_be_positive(self):
         with self.assertRaises(ValueError):
             request_with_curl_cffi("https://example.com", timeout=0)
+
+
+class ClientDispatchTests(unittest.TestCase):
+    def test_requests_client_uses_proxy_mapping(self):
+        response = object()
+        request = Mock(return_value=response)
+        module = types.SimpleNamespace(request=request)
+        with patch.dict(sys.modules, {"requests": module}):
+            result = request_with_client(
+                "https://example.com",
+                client="requests",
+                proxy="http://127.0.0.1:7890",
+                timeout=5,
+            )
+        self.assertIs(result, response)
+        request.assert_called_once_with(
+            method="GET",
+            url="https://example.com",
+            headers=None,
+            proxies={
+                "http": "http://127.0.0.1:7890",
+                "https": "http://127.0.0.1:7890",
+            },
+            timeout=5,
+        )
+
+    def test_unknown_client_is_rejected(self):
+        with self.assertRaises(ValueError):
+            request_with_client("https://example.com", client="httpx")
+
+    def test_rotation_skips_transport_error_and_retry_status(self):
+        responses = [
+            types.SimpleNamespace(status_code=503),
+            types.SimpleNamespace(status_code=200),
+        ]
+
+        def fake_request(url, client, proxy, **kwargs):
+            if proxy.endswith(":1"):
+                raise TimeoutError("down")
+            return responses.pop(0)
+
+        with patch(
+            "sd_spider_utils.request_utils.request_with_client",
+            side_effect=fake_request,
+        ):
+            response = request_with_rotation(
+                "https://example.com",
+                ["http://1.2.3.4:1", "http://5.6.7.8:2", "http://9.9.9.9:3"],
+                client="curl_cffi",
+            )
+        self.assertEqual(response.status_code, 200)
+
+    def test_rotation_raises_after_all_proxies_fail(self):
+        with patch(
+            "sd_spider_utils.request_utils.request_with_client",
+            side_effect=TimeoutError("down"),
+        ):
+            with self.assertRaises(ProxyRotationError) as caught:
+                request_with_rotation(
+                    "https://example.com",
+                    ["http://1.2.3.4:1", "http://5.6.7.8:2"],
+                )
+        self.assertEqual(len(caught.exception.attempts), 2)
 
 
 class FakeTab:

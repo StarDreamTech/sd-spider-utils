@@ -2661,6 +2661,7 @@ all = [
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "openpyxl" },
     { name = "pandas" },
+    { name = "requests" },
     { name = "requests-go" },
     { name = "scrapling", extra = ["fetchers"] },
     { name = "scrapy" },
@@ -2681,6 +2682,9 @@ model-check = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+requests = [
+    { name = "requests" },
 ]
 requests-go = [
     { name = "requests-go" },
@@ -2720,6 +2724,8 @@ requires-dist = [
     { name = "openpyxl", marker = "extra == 'excel'", specifier = ">=3.1,<4" },
     { name = "pandas", marker = "extra == 'all'", specifier = ">=2,<3" },
     { name = "pandas", marker = "extra == 'excel'", specifier = ">=2,<3" },
+    { name = "requests", marker = "extra == 'all'", specifier = ">=2.32,<3" },
+    { name = "requests", marker = "extra == 'requests'", specifier = ">=2.32,<3" },
     { name = "requests-go", marker = "extra == 'all'", specifier = ">=1.0.9,<2" },
     { name = "requests-go", marker = "extra == 'requests-go'", specifier = ">=1.0.9,<2" },
     { name = "rich", specifier = ">=13.7,<15" },
@@ -2732,7 +2738,7 @@ requires-dist = [
     { name = "scrapy", marker = "extra == 'scrapling'", specifier = ">=2.16,<3" },
     { name = "scrapy", marker = "extra == 'scrapy'", specifier = ">=2.16,<3" },
 ]
-provides-extras = ["model-check", "excel", "xpath", "scrapy", "drissionpage", "requests-go", "curl-cffi", "scrapling", "all"]
+provides-extras = ["model-check", "excel", "xpath", "scrapy", "drissionpage", "requests", "requests-go", "curl-cffi", "scrapling", "all"]
 
 [package.metadata.requires-dev]
 dev = [
