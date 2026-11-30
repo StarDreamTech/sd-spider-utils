@@ -38,6 +38,11 @@ _LAZY_EXPORTS["request_with_curl_cffi"] = (
     ".request_utils",
     "request_with_curl_cffi",
 )
+_LAZY_EXPORTS["request_with_client"] = (".request_utils", "request_with_client")
+_LAZY_EXPORTS["request_with_rotation"] = (".request_utils", "request_with_rotation")
+_LAZY_EXPORTS["ProxyRotationError"] = (".request_utils", "ProxyRotationError")
+_LAZY_EXPORTS["ProxyRotator"] = (".proxy_rotate", "ProxyRotator")
+_LAZY_EXPORTS["ProxyChoice"] = (".proxy_rotate", "ProxyChoice")
 _LAZY_EXPORTS["fetch_text_with_browser"] = (
     ".request_utils",
     "fetch_text_with_browser",
@@ -76,8 +81,13 @@ __all__ = [
     "normalize_obj",
     "normalize_text",
     "remove_extra_spaces",
+    "ProxyChoice",
+    "ProxyRotationError",
+    "ProxyRotator",
+    "request_with_client",
     "request_with_curl_cffi",
     "request_with_requests_go",
+    "request_with_rotation",
     "save_page",
     "singleton",
     "strtobool",

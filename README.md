@@ -15,6 +15,7 @@ pip install sd_spider_utils
 pip install "sd_spider_utils[excel]"        # pandas、openpyxl
 pip install "sd_spider_utils[xpath]"        # lxml
 pip install "sd_spider_utils[scrapy]"       # Scrapy 文本解析
+pip install "sd_spider_utils[requests]"     # 标准 requests
 pip install "sd_spider_utils[requests-go]"  # Scrapy + requests-go
 pip install "sd_spider_utils[curl-cffi]"    # Scrapy + curl-cffi
 pip install "sd_spider_utils[drissionpage]" # Scrapy + DrissionPage
@@ -250,6 +251,9 @@ uv run --locked --extra model-check sd-codex-usage --env codex.env --detect --ac
 | `json2excel(path)` | JSON/JSONL 转换为同名 Excel |
 | `request_with_requests_go(url)` | 使用 Chrome TLS 指纹发起 HTTP 请求 |
 | `request_with_curl_cffi(url)` | 使用 curl_cffi 模拟浏览器指纹发起请求 |
+| `request_with_client(url)` | 按名称选择 requests、curl_cffi 或 requests_go |
+| `request_with_rotation(url, proxies)` | 按轮换策略换代理重试 |
+| `ProxyRotator(proxies)` | 轮询、随机、最少使用、最快或加权轮换 |
 | `fetch_text_with_browser(url)` | 浏览器打开页面，等待 Vercel 安全验证通过后返回正文 |
 | `strtobool(value)` | 常见真假字符串转布尔值 |
 
@@ -293,6 +297,36 @@ print(response.status_code)
 传入 `chrome120` 等值可固定版本，传入 `None` 则不启用浏览器指纹模拟。
 启用指纹模拟时，建议只补充业务需要的请求头，避免手写的 User-Agent 或
 `sec-ch-ua` 版本与 TLS 指纹不一致。
+
+### 统一入口和代理轮换
+
+`request_with_client` 用同一个参数选择 `requests`、`curl_cffi` 或 `requests_go`。
+`ProxyRotator` 在内存里轮换代理，策略为 `round_robin`（轮询）、`random`、
+`least_used`（最少使用）、`fastest`（已记录耗时里最快；还没有耗时的代理不参与最快比较）、
+`weighted`（按权重随机）。连续失败默认 3 次后冷却 300 秒，冷却结束会在下次取出时恢复。
+它不探测代理，也不连接代理池服务。
+
+```python
+from sd_spider_utils import ProxyRotator, request_with_client, request_with_rotation
+
+rotator = ProxyRotator(
+    ["http://1.2.3.4:8080", "socks5://5.6.7.8:1080"],
+    strategy="least_used",
+)
+response = request_with_client(
+    "https://example.com",
+    client="requests_go",
+    proxy=rotator.next().url,
+)
+response = request_with_rotation(
+    "https://example.com",
+    rotator,
+    client="curl_cffi",
+)
+```
+
+`request_with_rotation` 遇到连接失败、429 或 5xx 就换下一个代理。其他 HTTP 状态直接返回。
+动态代理写入 Scrapy 时，仍把取出的地址放到 `request.meta["proxy"]`。
 
 ## DrissionPage 工具
 

@@ -18,8 +18,11 @@ Scrapy 中间件按需安装：
 
     pip install "sd_spider_utils[all]"
 
-只使用某一个下载后端时，也可以安装 ``scrapy``、``requests-go``、
-``curl-cffi``、``drissionpage`` 或 ``scrapling`` extra。Scrapling
+只使用某一个下载后端时，也可以安装 ``requests``、``scrapy``、``requests-go``、
+``curl-cffi``、``drissionpage`` 或 ``scrapling`` extra。
+``request_with_client`` 选择这三种 HTTP 库之一；``ProxyRotator`` 提供轮询、
+随机、最少使用、最快响应和加权随机，``request_with_rotation`` 在连接失败、
+429 或 5xx 时换下一个代理。Scrapling
 首次使用还需要执行：
 
 ::
