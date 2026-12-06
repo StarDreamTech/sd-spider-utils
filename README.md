@@ -335,6 +335,8 @@ finally:
 `locate_cf_button`、`CFChallenge` 和 `CFError`。这些辅助函数的导入不依赖
 DrissionPage；操作浏览器时安装 `sd_spider_utils[drissionpage]`。
 
+`1.0.11` 修复验证自行通过时仍长时间扫描普通节点的问题：扫描持续检查页面状态和共用截止时间，探测时短暂缩小默认元素等待，并在退出或异常时恢复。无需出现按钮，也无需按回车即可继续。底层单次浏览器调用仍受 DrissionPage 自身超时约束。
+
 使用当前 `Chromium` 浏览器类及 `new_tab()` 创建标签页：
 
 ```python

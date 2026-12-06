@@ -62,47 +62,59 @@ def is_cf_page(tab):
     )
 
 
-def _shadow_iframe(ele, depth=0):
-    """有限深度查找影子节点中的验证 iframe。
-    Find a challenge iframe in shadow roots with a bounded traversal depth.
+def _shadow_iframe(ele, depth=0, keep_waiting=None):
+    """查找 iframe，页面通过或预算用尽时停止遍历。
+    Find an iframe, stopping traversal after clearance or budget exhaustion.
     """
-    if depth > 20:
+    if depth > 20 or (keep_waiting and not keep_waiting()):
         return None
     root = ele.shadow_root
+    if keep_waiting and not keep_waiting():
+        return None
     if root:
         child = root.child()
         return child if child and child.tag == "iframe" else None
     for child in ele.children():
-        found = _shadow_iframe(child, depth + 1)
+        found = _shadow_iframe(child, depth + 1, keep_waiting)
         if found:
             return found
+        if keep_waiting and not keep_waiting():
+            return None
     return None
 
 
-def _shadow_input(ele, depth=0):
-    """有限深度查找影子节点中的输入控件。
-    Find an input in shadow roots with a bounded traversal depth.
+def _shadow_input(ele, depth=0, keep_waiting=None):
+    """查找输入控件，页面通过或预算用尽时停止遍历。
+    Find an input, stopping traversal after clearance or budget exhaustion.
     """
-    if depth > 20:
+    if depth > 20 or (keep_waiting and not keep_waiting()):
         return None
     root = ele.shadow_root
+    if keep_waiting and not keep_waiting():
+        return None
     if root:
         return root.ele("tag:input", timeout=0) or None
     for child in ele.children():
-        found = _shadow_input(child, depth + 1)
+        found = _shadow_input(child, depth + 1, keep_waiting)
         if found:
             return found
+        if keep_waiting and not keep_waiting():
+            return None
     return None
 
 
-def locate_cf_button(tab):
+def locate_cf_button(tab, *, keep_waiting=None):
     """沿两种已知影子节点结构查找 CF 按钮，缺失时返回 None。
     Find the CF button through two known shadow-DOM paths, or return None.
 
     只定位，不点击；由调用方先确认这是验证页。
     This only locates; the caller must confirm a challenge page before clicking.
+    keep_waiting 可让调用方在验证结束或预算耗尽后中止扫描。
+    keep_waiting lets the caller cancel scanning after clearance or budget exhaustion.
     """
     for ele in tab.eles("tag:input", timeout=0):
+        if keep_waiting and not keep_waiting():
+            return None
         attrs = ele.attrs or {}
         if "turnstile" in (attrs.get("name") or "") and attrs.get("type") == "hidden":
             try:
@@ -113,16 +125,18 @@ def locate_cf_button(tab):
                 )
             except Exception:
                 break
+    if keep_waiting and not keep_waiting():
+        return None
     body = tab.ele("tag:body", timeout=0)
-    frame = _shadow_iframe(body) if body else None
+    frame = _shadow_iframe(body, keep_waiting=keep_waiting) if body else None
     if frame:
-        return _shadow_input(frame("tag:body", timeout=0))
+        return _shadow_input(frame("tag:body", timeout=0), keep_waiting=keep_waiting)
     return None
 
 
 def ensure_cf_cleared(tab, *, timeout=25, interactive=False):
-    """验证页最多点击一次并等待完成，超时可选手动接续。
-    Click at most once on a challenge page, wait, and optionally allow manual recovery.
+    """等待验证完成；扫描共用等待预算，自动通过无需按钮或回车。
+    Wait for clearance with a shared scan budget; automatic clearance needs no button or Enter.
 
     :param tab: 已有的 ChromiumTab。An existing ChromiumTab.
     :param timeout: 等待预算，单位秒。Positive finite wait budget in seconds.
@@ -133,6 +147,11 @@ def ensure_cf_cleared(tab, *, timeout=25, interactive=False):
         raise ValueError("CF timeout must be a finite positive number")
     deadline = time.monotonic() + timeout
     clicked = False
+
+    def keep_waiting():
+        """页面通过或共用预算耗尽后停止查找。Stop lookup after clearance or shared-budget exhaustion."""
+        return time.monotonic() < deadline and is_cf_page(tab)
+
     while is_cf_page(tab):
         if time.monotonic() >= deadline:
             if not interactive:
@@ -147,15 +166,27 @@ def ensure_cf_cleared(tab, *, timeout=25, interactive=False):
                 raise CFError("verification_not_completed")
             return
         if not clicked:
+            previous_timeout = tab.timeout
             try:
-                button = locate_cf_button(tab)
+                # shadow_root 默认逐元素等待；缩短本轮探测并在结束后恢复。
+                # shadow_root waits per element; shorten this probe and restore afterwards.
+                tab.set.timeouts(
+                    base=min(0.05, max(0.001, deadline - time.monotonic()))
+                )
+                button = locate_cf_button(tab, keep_waiting=keep_waiting)
+            except CFError:
+                raise
             except Exception:
                 # 导航可能销毁旧文档。Navigation can destroy the old document.
                 button = None
+            finally:
+                tab.set.timeouts(base=previous_timeout)
+            if not is_cf_page(tab):
+                return
             if button:
                 # 查找期间可能已通过。The check may finish during button lookup.
-                if not is_cf_page(tab):
-                    return
+                if not keep_waiting():
+                    continue
                 clicked = True
                 button.click()
         time.sleep(min(0.5, max(0, deadline - time.monotonic())))
