@@ -56,6 +56,17 @@ _LAZY_EXPORTS.update(
     }
 )
 
+_LAZY_EXPORTS.update(
+    {
+        name: (".public_reader", name)
+        for name in (
+            "PublicReader",
+            "PublicReadError",
+            "read_browser_json",
+        )
+    }
+)
+
 
 def __getattr__(name):
     """按需加载工具，避免基础安装依赖可选模块。
@@ -70,6 +81,9 @@ def __getattr__(name):
 
 
 __all__ = [
+    "PublicReader",
+    "PublicReadError",
+    "read_browser_json",
     "BrowserManager",
     "CFChallenge",
     "CFError",

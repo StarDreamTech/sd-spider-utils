@@ -440,3 +440,28 @@ git commit -m "发布：准备 1.0.10 版本"
 git tag -a v1.0.10 -m "发布 1.0.10"
 git push origin main v1.0.10
 ```
+
+## 有界匿名读取（1.0.12）
+
+`PublicReader` 集中处理直接 HTTP、独立未登录 Chromium、新标签页、访问间隔、超时、8 MiB 响应上限和自有临时目录清理。不连接已有用户浏览器或导入登录 Cookie。`.get()` 要求 HTTPS、允许的主机且 URL 不含凭据，HTTP 禁止跟随重定向；浏览器返回前核对主机。它只等待页面验证自行结束，超时抛出 `PublicReadError`。
+
+```sh
+uv pip install "sd_spider_utils[http,drissionpage]>=1.0.12,<2"
+```
+
+```python
+from sd_spider_utils import PublicReader, read_browser_json
+
+reader = PublicReader(allowed_hosts={"example.com"}, transport="http")
+try:
+    body = reader.get("https://example.com/data.json")
+    print(len(body), len(reader.requests))
+finally:
+    reader.close()
+```
+
+浏览器模式使用 `transport="chrome"`，可指定 `browser_path` 和 `headless`；`ensure_page()` 返回代理标签页，属性与方法转发给 DrissionPage，`.get()` 额外记录导航尝试。它不是原始 ChromiumTab 的类型替代品，依赖精确类型检查的调用方不要混用。
+
+`read_browser_json(page, "/api/data", origin="https://example.com")` 复用已有 `cf_guard`：验证同源与相对路径、使用当前匿名会话 fetch，限制20秒接口超时、禁跳转；401/429停止，确认的CF验证最多恢复重读一次。仅对可安全重复的读取使用。直接 HTTP 安装 `http` extra，浏览器安装 `drissionpage` extra；模块导入不加载这两个可选依赖。
+
+`reader.requests` 记录 `{url, method, transport}`，transport 为 `http`、`browser_navigation` 或 `browser_fetch`。失败请求、CF恢复导航及重读均计数；浏览器内部请求、重定向、图片、脚本和验证子资源不计数，不是网络流量统计。日志只应用于不含敏感参数的公开地址。公共包不包含站点适配或定时任务。

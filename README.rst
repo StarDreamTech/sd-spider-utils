@@ -216,3 +216,26 @@ Scrapy 下载中间件
 ------
 
 MIT License，详见 LICENSE 文件。
+
+有界匿名读取（1.0.12）
+----------------------
+
+``PublicReader`` 支持直接 HTTP 与独立未登录 Chromium，复用超时、间隔、
+8 MiB 上限、HTTPS主机检查及专有临时目录清理。HTTP模式安装 ``http`` extra；
+浏览器模式安装 ``drissionpage`` extra；不连接已有用户浏览器或导入登录 Cookie。
+
+::
+
+    from sd_spider_utils import PublicReader
+
+    reader = PublicReader(allowed_hosts={"example.com"}, transport="http")
+    try:
+        body = reader.get("https://example.com/data.json")
+    finally:
+        reader.close()
+
+``read_browser_json(page, "/api/data", origin="https://example.com")``
+验证同源路径，并复用既有 ``cf_guard`` 处理确认的验证响应；401/429停止。
+``reader.requests`` 记录逻辑GET尝试，包含失败及恢复重读，
+不包含浏览器子资源或内部重定向。只用于不含敏感参数的公开URL。
+完整配置、限制和计数口径见源码仓库 README.md。

@@ -1,6 +1,6 @@
 [project]
 name = "sd_spider_utils"
-version = "1.0.11"
+version = "1.0.12"
 description = "爬虫工具包，写爬虫更快！！！"
 readme = "README.rst"
 license = { file = "LICENSE" }
@@ -31,6 +31,7 @@ sd-codex-usage = "sd_spider_utils.codex_usage:main"
 sd-steam-reviews = "sd_spider_utils.steam_reviews:cli"
 
 [project.optional-dependencies]
+http = ["requests>=2.32,<3"]
 model-check = ["numpy>=1.26,<3"]
 excel = [
     "pandas>=2,<3",
@@ -55,6 +56,7 @@ scrapling = [
     "scrapling[fetchers]>=0.4.9,<0.5",
 ]
 all = [
+    "requests>=2.32,<3",
     "numpy>=1.26,<3",
     "pandas>=2,<3",
     "openpyxl>=3.1,<4",
