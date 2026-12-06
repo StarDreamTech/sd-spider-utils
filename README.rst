@@ -125,6 +125,41 @@ Codex 用量查询
     clean_text = normalize_text(text)
     print(clean_text)
 
+CF 验证辅助函数
+----------------
+
+1.0.10 新增中英文双语注释的 ``cf_guard`` 装饰器及检测、等待辅助函数。
+浏览器使用 ``Chromium`` 类，通过 ``new_tab()`` 创建标签页：
+
+::
+
+    from DrissionPage import Chromium, ChromiumOptions
+    from sd_spider_utils import cf_guard
+
+    @cf_guard(page_arg="tab", timeout=25)
+    def open_html(tab, url):
+        """打开页面并读取 HTML。Open a page and read its HTML."""
+        tab.get(url, retry=0, timeout=25)
+        return tab.html
+
+    browser = Chromium(ChromiumOptions().auto_port())
+    try:
+        tab = browser.new_tab()
+        html = open_html(tab, "https://example.com/")
+    finally:
+        browser.quit(force=False, del_data=True)
+
+操作浏览器需安装 ``pip install "sd_spider_utils[drissionpage]"``。
+识别到 CF 中间验证页时最多点击一次、等待后重读一次；超时抛出 ``CFError``。
+普通页面仅包含 Turnstile 表单或脚本不会触发点击。原函数可提供
+``interactive=False`` 和 ``cf_timeout`` 参数控制手动接续及等待预算。
+接口验证由调用方抛出 ``CFChallenge(可信的同源验证URL)``；未带地址时处理当前标签页。
+仅用于可安全重复的读取函数，不用于付款、发帖、提交或数据库写入。
+调用方仍需核对登录、限流和业务响应，离开验证页不等于采集成功。
+测试采用模拟页面，尚未实测真实 CF 点击放行；不同网站验证结构可能不兼容。
+按钮定位来自用户此前提供的 ``cf_page_click.py``，没有包含论坛登录信息。
+本包的 MIT 许可不替代 DrissionPage 的独立许可；其当前条款要求商业用途另获授权。
+
 Scrapy 下载中间件
 -----------------
 

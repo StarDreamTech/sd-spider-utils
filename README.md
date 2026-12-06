@@ -329,6 +329,47 @@ finally:
     close_all_browsers()
 ```
 
+### CF 验证装饰器
+
+`1.0.10` 新增 `cf_guard`、`ensure_cf_cleared`、`is_cf_page`、
+`locate_cf_button`、`CFChallenge` 和 `CFError`。这些辅助函数的导入不依赖
+DrissionPage；操作浏览器时安装 `sd_spider_utils[drissionpage]`。
+
+使用当前 `Chromium` 浏览器类及 `new_tab()` 创建标签页：
+
+```python
+from DrissionPage import Chromium, ChromiumOptions
+from sd_spider_utils import cf_guard
+
+@cf_guard(page_arg="tab", timeout=25)
+def open_html(tab, url):
+    """打开页面并读取 HTML。Open a page and read its HTML."""
+    tab.get(url, retry=0, timeout=25)
+    return tab.html
+
+browser = Chromium(ChromiumOptions().auto_port())
+try:
+    tab = browser.new_tab()
+    html = open_html(tab, "https://example.com/")
+finally:
+    browser.quit(force=False, del_data=True)
+```
+
+遇到可识别的 CF 中间验证页时，每次恢复最多点击一次并等待完成，然后重读原函数一次，
+返回更新后的业务结果。普通页面仅包含 Turnstile 表单或脚本不会触发点击。
+默认超时抛出 `CFError`；给原函数增加 `interactive=False` 参数并在调用时传 `True`，
+可在超时后提示人工完成。原函数若提供 `cf_timeout` 参数，可覆盖默认等待时间。
+
+接口响应中的验证内容需由调用方识别并抛出 `CFChallenge(可信的同源验证URL)`；
+第二次仍遇验证则停止。未带 URL 时处理当前标签页。普通请求异常原样传播；
+调用方仍应自行判断登录、限流和业务响应，装饰器不把离开验证页当作采集成功。
+仅装饰可安全重读的 GET / 读取操作，不用于付款、发帖、表单提交或数据库写入。
+
+函数及参数注释为中英文双语。测试使用模拟页面和按钮；未对所有真实网站的 CF 验证结构
+做兼容保证，也未实测本版对真实 CF 点击后的放行效果。按钮定位逻辑由用户此前提供的
+`cf_page_click.py` 整合而来，本包未包含论坛账号或登录 Cookie。
+本包的 MIT 许可证不替代 DrissionPage 的独立许可；其当前条款要求商业用途另获授权。
+
 ## Scrapy 下载中间件
 
 推荐只注册 `BackendRouterMiddleware`：
@@ -389,11 +430,11 @@ uv build
 
 ```bash
 # 打标签之后自动发布
-# 核对 pyproject.toml: version = "1.0.9"，并运行 uv lock 同步锁文件
+# 核对 pyproject.toml: version = "1.0.10"，并运行 uv lock 同步锁文件
 # 逐项暂存要发布的文件，排除账号 env、检测缓存和本地数据
 git diff --cached --check
 git diff --cached --stat
-git commit -m "发布：准备 1.0.9 版本"
-git tag -a v1.0.9 -m "发布 1.0.9"
-git push origin main v1.0.9
+git commit -m "发布：准备 1.0.10 版本"
+git tag -a v1.0.10 -m "发布 1.0.10"
+git push origin main v1.0.10
 ```
